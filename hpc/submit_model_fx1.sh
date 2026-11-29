@@ -40,11 +40,11 @@ EXPERIMENTS=(
     "DEU FX1  weather_2018_3y"
     "DEU FX1  weather_2021_3y"
     
-    "ESP FX1  weather_2009_3y"
-    "ESP FX1  weather_2012_3y"
-    "ESP FX1  weather_2015_3y"
-    "ESP FX1  weather_2018_3y"
-    "ESP FX1  weather_2021_3y"
+    # "ESP FX1  weather_2009_3y"
+    # "ESP FX1  weather_2012_3y"
+    # "ESP FX1  weather_2015_3y"
+    # "ESP FX1  weather_2018_3y"
+    # "ESP FX1  weather_2021_3y"
 
 )
 
