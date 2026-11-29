@@ -242,16 +242,16 @@ def draw_figure(
                 x[bound], y[bound], s=48, facecolors="none",
                 edgecolors="black", linewidths=0.85, zorder=4,
             )
-        median_unused = float(np.median(y))
+        median_unused = float(np.mean(y))
 
-        # ax_cases.hlines(
-        #     y=median_unused,
-        #     xmin=i - 0.24,
-        #     xmax=i + 0.24,
-        #     color="black",
-        #     linewidth=1.5,
-        #     zorder=6,
-        # )
+        ax_cases.hlines(
+            y=median_unused,
+            xmin=i - 0.08,
+            xmax=i + 0.08,
+            color="black",
+            linewidth=1.5,
+            zorder=6,
+        )
 
         # ax_cases.annotate(
         #     f"{median_unused:.1f}%",
@@ -278,16 +278,17 @@ def draw_figure(
         label=rf"WTIR = {wtir_bound:g} (bound)",
     )
     mean_key = Line2D(
-        [0], [0], marker="D", linestyle="none", markerfacecolor="black",
-        markeredgecolor="white", markeredgewidth=0.6, markersize=6,
+        [0], [0], marker="_", linestyle="none", markerfacecolor="black",
+        markeredgecolor="black", markeredgewidth=1.5, markersize=6,
         label="Case mean",
     )
     # ax_cases.legend(handles=[ring_key], loc="upper right", frameon=False,
     #                 fontsize=7.8, handletextpad=0.5, borderpad=0.1)
     handles.append(ring_key)
+    handles.append(mean_key)
     fig.legend(
         handles=handles, loc="upper center", bbox_to_anchor=(0.5, 0.999),
-        ncol=len(handles)+1, frameon=False, columnspacing=2.6, handlelength=3.0,
+        ncol=len(handles), frameon=False, columnspacing=2.6, handlelength=3.0,
     )
 
     output.parent.mkdir(parents=True, exist_ok=True)

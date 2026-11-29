@@ -34,8 +34,8 @@ Examples (from the uhs_cem_representation repository):
 
     # Select a specific period rather than the automatically chosen binding event:
     pixi run python scripts/results_analysis/plot_soc_pressure_binding.py timeseries `
-        --results-dir hpc/results_wtir_2_soc_pressure --country GBR --formulation FX1 `
-        --weather 2018_3y --start-date 2018-01-01 --end-date 2021-01-31
+        --results-dir hpc/results_wtir_2_soc_pressure --country DEU --formulation B1 `
+        --weather 2015_3y --start-date 2015-01-01 --end-date 2017-01-31
 """
 
 from __future__ import annotations
@@ -511,13 +511,13 @@ def run_timeseries(args: argparse.Namespace) -> None:
     axis.fill_between(times, lower, upper, color="0.7", alpha=0.24, label="Permitted envelope")
     axis.plot(times, lower, color=cmap(0.20), linewidth=1.3, label="Lower bound (moving)")
     axis.plot(times, upper, color=cmap(0.83), linewidth=1.3, label="Upper bound (moving)")
-    axis.plot(times, actual, color="black", linewidth=1.1, label="Observed forward SoC change")
+    axis.plot(times, actual, color="0.3", linewidth=1.1, label="Observed forward SoC change")
 
     lower_active = trace.active_lower[mask]
     upper_active = trace.active_upper[mask]
     if np.any(lower_active):
-        axis.scatter(times[lower_active], actual[lower_active], s=16, facecolors="none",
-                     edgecolors=cmap(0.20), linewidths=0.9, zorder=5,
+        axis.scatter(times[lower_active], actual[lower_active], s=24, facecolors="none",
+                     edgecolors=cmap(0.3), linewidths=0.5, zorder=5,
                      label="Lower binding")
     if np.any(upper_active):
         axis.scatter(times[upper_active], actual[upper_active], s=16, facecolors="none",
@@ -527,11 +527,11 @@ def run_timeseries(args: argparse.Namespace) -> None:
     axis.set_ylabel("Change in SoC (% of storage capacity)")
     axis.set_xlabel("Start of rolling window")
     label = "Salt cavern" if "salt_cavern" in trace.tech.lower() else trace.tech
-    fig.suptitle(
-        f"{trace.case.country} · {trace.case.formulation} · {trace.case.weather_years} · "
-        f"{label} | {trace.shift_steps} steps = {trace.window_hours:g} h",
-        y=0.99,
-    )
+    # fig.suptitle(
+    #     f"{trace.case.country} · {trace.case.formulation} · {trace.case.weather_years} · "
+    #     f"{label} | {trace.shift_steps} steps = {trace.window_hours:g} h",
+    #     y=0.99,
+    # )
     axis.xaxis.set_major_locator(mdates.AutoDateLocator(minticks=4, maxticks=8))
     axis.xaxis.set_major_formatter(mdates.ConciseDateFormatter(axis.xaxis.get_major_locator()))
     axis.grid(axis="y", color="0.88", linewidth=0.55)

@@ -15,7 +15,7 @@ its paired EX-POST CORRECTED B1 benchmark. This is not re-optimisation.
 
 Three-stage workflow (the NetCDF is the authority for represented CEM costs):
   # CEM environment
-  pixi run python -m scripts.results_analysis.plot_cost_outcomes_expost export --countries NLD
+  pixi run python -m scripts.results_analysis.plot_cost_outcomes_expost export --countries NLD DEU GBR
 
   #change dir
   cd ../uhs_techno_economic_modelling
@@ -32,7 +32,7 @@ Three-stage workflow (the NetCDF is the authority for represented CEM costs):
     cd ../uhs_cem_representation
 
   # CEM environment
-  pixi run python -m scripts.results_analysis.plot_cost_outcomes_expost plot --countries NLD
+  pixi run python -m scripts.results_analysis.plot_cost_outcomes_expost plot --countries NLD DEU GBR
 
 The original-cost figure can also be made with only the first stage's CSVs;
 the correction figure is skipped until ex-post repricing is available.
@@ -64,7 +64,7 @@ except ImportError:
     from _plots import model_case, storage_family, capacity_for_tech
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_INPUT = PROJECT_ROOT / "results" / "capacity_expansion_models"
+DEFAULT_INPUT = PROJECT_ROOT / "hpc" / "results_wtir_2_soc_pressure"
 DEFAULT_OUTPUT = PROJECT_ROOT / "results" / "costs_expost"
 EXPERIMENT_ORDER = ("B1", "P1", "F1", "FX1",)
 UHS = ("salt_cavern", "aquifer", "depleted_gas_field", "lined_rock_cavern")

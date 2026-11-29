@@ -44,7 +44,7 @@ import pandas as pd
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_INPUT_DIR = PROJECT_ROOT / "results" / "capacity_expansion_models"
+DEFAULT_INPUT_DIR = PROJECT_ROOT / "hpc" / "results_wtir_2_soc_pressure"
 DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "results" / "tractability"
 FONT_SIZE = 9
 PLASMA = plt.get_cmap("plasma")
