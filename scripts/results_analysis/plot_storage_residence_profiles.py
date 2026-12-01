@@ -5,9 +5,12 @@ Run from the project root (next to _plots.py)::
     pixi run python -m scripts.results_analysis.plot_storage_residence_profiles --formulation FX
     pixi run python -m scripts.results_analysis.plot_storage_residence_profiles --formulation FX --country NLD
     pixi run python -m scripts.results_analysis.plot_storage_residence_profiles --formulation FX1 --country NLD
+    pixi run python -m scripts.results_analysis.plot_storage_residence_profiles --formulation B FX
 
 --formulation FX matches FX1, FX2, FX4, ...; an exact code such as FX1
-matches that experiment alone. All matching .nc cases in --input-dir have
+matches that experiment alone. Supplying two formulations (e.g. B FX) produces
+side-by-side panels on matched country/weather cases, with aligned technology
+rows and one common residence-time legend. All matching .nc cases in --input-dir have
 EQUAL weight; unlike throughput pooling, each eligible case is normalised by
 its own attributable discharged energy before averaging residence-bin shares.
 
@@ -684,7 +687,7 @@ def plot_weather_profiles(aggregate: pd.DataFrame, bins_days: tuple[float, ...],
     colours = PLASMA(np.linspace(0.08, 0.96, len(keys)))
     n = len(selected)
     # Height adapts to number of installed families; journal figure stays compact.
-    height_mm = max(74, 43 + n * 9.8)
+    height_mm = max(65, 43 + n * 9.8)
     with plt.rc_context({
         "font.size": FONT_SIZE, "pdf.fonttype": 42, "svg.fonttype": "none",
         "axes.linewidth": 0.6,
@@ -729,6 +732,103 @@ def plot_weather_profiles(aggregate: pd.DataFrame, bins_days: tuple[float, ...],
                    bbox_to_anchor=(0.49, 0.035), ncol=max(4, len(handles)),
                    frameon=False, fontsize=8.5, columnspacing=1.25,
                    handlelength=1.25, handletextpad=0.4, labelspacing=0.7)
+        fig.savefig(path)
+        if svg:
+            fig.savefig(path.with_suffix(".svg"))
+        plt.close(fig)
+
+
+def plot_weather_profiles_comparison(
+    aggregates: dict[str, pd.DataFrame], bins_days: tuple[float, ...],
+    path: Path, *, svg: bool = False,
+) -> None:
+    """Two horizontally tiled formulations with identical rows and bin colours."""
+    if len(aggregates) != 2:
+        raise ValueError("The comparison plot requires exactly two formulations")
+    selected = {
+        formulation: frame.set_index("technology")
+        for formulation, frame in aggregates.items()
+    }
+    # Keep both panels aligned when a technology is selected only in one.
+    families = [
+        family for family in FAMILIES
+        if any(family in frame.index and frame.at[family, "selected_scenarios"] > 0
+               for frame in selected.values())
+    ]
+    if not families:
+        raise ValueError("No storage technologies installed in either formulation")
+
+    keys = _residence_bin_keys(bins_days)
+    labels = _residence_bin_labels(bins_days)
+    colours = PLASMA(np.linspace(0.08, 0.96, len(keys)))
+    y_coords = np.arange(len(families))[::-1]
+    height_mm = max(60, 46 + len(families) * 7.5)
+    titles = {
+        "B": "Bundled (B)", "P": "Partially decoupled (P)",
+        "F": "Fully decoupled (F)", "FX": "Fully decoupled (FX)",
+    }
+    with plt.rc_context({
+        "font.size": FONT_SIZE, "pdf.fonttype": 42, "svg.fonttype": "none",
+        "axes.linewidth": 0.6,
+    }):
+        fig, axes = plt.subplots(1, 2, figsize=(190 * MM, height_mm * MM),
+                                 sharex=True, sharey=True)
+        fig.subplots_adjust(left=0.105, right=0.905, top=0.95,
+                            bottom=0.2, wspace=0.36)
+        for index, (ax, (formulation, frame)) in enumerate(zip(axes, selected.items())):
+            transform = blended_transform_factory(ax.transAxes, ax.transData)
+            for y, family in zip(y_coords, families):
+                installed = (family in frame.index and
+                             frame.at[family, "selected_scenarios"] > 0)
+                if installed:
+                    row = frame.loc[family]
+                    shares = row[keys].to_numpy(dtype=float)
+                    if np.isfinite(shares).all():
+                        left = 0.0
+                        for share, colour in zip(shares, colours):
+                            if share > 0:
+                                ax.barh(y, share, left=left, height=0.66,
+                                        color=colour, linewidth=0.25,
+                                        edgecolor="white", zorder=3)
+                            left += share
+                    else:
+                        ax.text(0.5, y, "No attributable discharge", color="0.5",
+                                fontsize=7.5, ha="center", va="center")
+                    cycles = row["mean_equivalent_full_discharge_cycles_per_year"]
+                    cycle_label = f"{cycles:.2f}" if np.isfinite(cycles) else "—"
+                else:
+                    ax.text(0.5, y, "Not selected", color="0.55",
+                            fontsize=8, ha="center", va="center")
+                    cycle_label = "—"
+                ax.text(1.16, y, cycle_label, transform=transform,
+                        ha="center", va="center", clip_on=False, fontsize=8.5)
+
+            header = y_coords[0] + 0.8
+            ax.text(1.16, header, "Cycles/yr", transform=transform,
+                    ha="center", va="center", fontsize=8, clip_on=False)
+            ax.set_title(titles.get(formulation.upper(), formulation.upper()),
+             fontsize=9, fontweight="bold", pad=2)
+            ax.set_ylim(-0.65, header + 0.40)
+            ax.set_xlim(0, 1)
+            ax.set_xticks((0, .25, .50, .75, 1))
+            ax.xaxis.set_major_formatter(PercentFormatter(xmax=1, decimals=0))
+            ax.set_xlabel("Share of withdrawn energy", fontsize=9)
+            ax.grid(axis="x", color="0.88", linewidth=0.6)
+            ax.set_axisbelow(True)
+            ax.spines[["left", "top", "right"]].set_visible(False)
+            ax.spines["bottom"].set_color("0.55")
+            if index == 0:
+                ax.set_yticks(y_coords, [LABELS[family] for family in families])
+                ax.tick_params(axis="y", length=0, pad=6, labelsize=9)
+            else:
+                ax.tick_params(axis="y", left=False, labelleft=False)
+
+        handles = [Patch(facecolor=colour, label=label)
+                   for colour, label in zip(colours, labels)]
+        fig.legend(handles=handles, loc="lower center",
+                   bbox_to_anchor=(0.5, 0.00), ncol=max(4, len(handles)),
+                   frameon=False, fontsize=8.5, columnspacing=1.0,
+                   handlelength=1.15, handletextpad=0.4, labelspacing=0.7)
         fig.savefig(path)
         if svg:
             fig.savefig(path.with_suffix(".svg"))
@@ -815,8 +915,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input-dir", type=Path, default=DEFAULT_INPUT_DIR)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
-    parser.add_argument("--formulation", default="FX",
-                        help="Family FX/B/P/F, or exact experiment FX1/FX2 etc (default FX)")
+    parser.add_argument("--formulation", nargs="+", default=["FX"],
+                        help="One or two families (e.g. B FX) or exact experiments (e.g. FX1); default FX")
     parser.add_argument("--country", help="Optional ISO3 country filter, e.g. NLD")
     parser.add_argument("--weather", help="Optional sample filter e.g. 2018-2021")
     parser.add_argument("--horizon", help="Optional horizon e.g. 3y")
@@ -831,29 +931,49 @@ def main() -> None:
     args = parser.parse_args()
     if args.lifo_max_cycles < 1:
         parser.error("--lifo-max-cycles must be at least 1")
+    formulations = [item.upper() for item in args.formulation]
+    if not 1 <= len(formulations) <= 2 or len(set(formulations)) != len(formulations):
+        parser.error("--formulation requires one or two distinct values")
     bins = parse_residence_bins(args.residence_bins_days)
     cases = matching_cases(args.input_dir, args.country, None, args.weather)
     if args.horizon:
         cases = [(p,c) for p,c in cases
                  if c["weather"].lower().endswith("_"+args.horizon.lower())]
-    cases = [(p,c) for p,c in cases
-             if _matches_formulation(c["experiment"],args.formulation)]
+    groups = {
+        formulation: [(p,c) for p,c in cases
+                      if _matches_formulation(c["experiment"],formulation)]
+        for formulation in formulations
+    }
     if args.list_cases:
-        for p,c in cases:
-            print(c["country"], c["experiment"], c["weather"], p.name)
+        for group in groups.values():
+            for p,c in group:
+                print(c["country"], c["experiment"], c["weather"], p.name)
         return
-    if not cases:
-        parser.error("No cases match the given formulation/country/weather/horizon filters")
-    identifiers = [(c["country"],c["experiment"],c["weather"]) for _,c in cases]
-    if len(set(identifiers)) != len(identifiers):
-        parser.error("Duplicate country/experiment/weather cases found")
-    print(f"Selected {len(cases)} model cases (equal weight per model case):")
-    for p,_ in cases: print(" ",p.name,flush=True)
-    aggregate, detail = summarise_weather_profiles(
-        cases, design_csv=args.design_csv, lifo_max_cycles=args.lifo_max_cycles,
-        bins_days=bins, include_hydro=args.include_hydro,
-    )
-    tag = args.formulation.upper()
+    for formulation, group in groups.items():
+        if not group:
+            parser.error(f"No cases match formulation {formulation} and other filters")
+        identifiers = [(c["country"],c["experiment"],c["weather"]) for _,c in group]
+        if len(set(identifiers)) != len(identifiers):
+            parser.error(f"Duplicate country/experiment/weather cases for {formulation}")
+    if len(formulations) == 2:
+        populations = [
+            {(c["country"],c["weather"]) for _,c in groups[formulation]}
+            for formulation in formulations
+        ]
+        if populations[0] != populations[1]:
+            parser.error("Formulations have different country/weather cases; "
+                         "a side-by-side comparison requires matched cases")
+
+    aggregates, details = {}, {}
+    for formulation, group in groups.items():
+        print(f"Selected {len(group)} {formulation} model cases (equal weight per case):")
+        for p,_ in group:
+            print(" ",p.name,flush=True)
+        aggregates[formulation], details[formulation] = summarise_weather_profiles(
+            group, design_csv=args.design_csv, lifo_max_cycles=args.lifo_max_cycles,
+            bins_days=bins, include_hydro=args.include_hydro,
+        )
+    tag = "_".join(formulations)
     if args.country:
         tag += "_"+args.country.upper()
     if args.horizon:
@@ -865,9 +985,18 @@ def main() -> None:
     summary_path = prefix.with_suffix(".csv")
     detail_path = args.output_dir/f"storage_residence_profile_cases_{tag}.csv"
     pdf_path = prefix.with_suffix(".pdf")
-    aggregate.to_csv(summary_path,index=False)
-    detail.to_csv(detail_path,index=False)
-    plot_weather_profiles(aggregate,bins,pdf_path,svg=args.svg)
+    if len(formulations) == 1:
+        aggregates[formulations[0]].to_csv(summary_path,index=False)
+        details[formulations[0]].to_csv(detail_path,index=False)
+        plot_weather_profiles(aggregates[formulations[0]],bins,pdf_path,svg=args.svg)
+    else:
+        pd.concat((frame.assign(formulation=formulation)
+                   for formulation, frame in aggregates.items()),
+                  ignore_index=True).to_csv(summary_path,index=False)
+        pd.concat((frame.assign(formulation=formulation)
+                   for formulation, frame in details.items()),
+                  ignore_index=True).to_csv(detail_path,index=False)
+        plot_weather_profiles_comparison(aggregates,bins,pdf_path,svg=args.svg)
     print("Saved",pdf_path)
     print("Saved",summary_path)
     print("Saved",detail_path)
